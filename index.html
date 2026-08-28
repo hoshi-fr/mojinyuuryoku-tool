@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>点検写真 自由文字入力ツール</title>
+<style>
+  :root{
+    --bg-0:#080b14;
+    --bg-1:#0d1220;
+    --bg-2:#131a2b;
+    --bg-3:#1a2338;
+    --border:#232f47;
+    --accent:#38bdf8;
+    --accent-dim:#1e3a5f;
+    --text-main:#e6ebf5;
+    --text-dim:#8391ad;
+    --green:#3fae6a;
+    --slate:#3b4b63;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg-0);color:var(--text-main);
+    font-family:"Segoe UI","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;}
+  #app{display:flex;flex-direction:column;height:100vh;}
+
+  /* Header */
+  header{
+    background:var(--bg-1);
+    border-bottom:2px solid var(--accent);
+    padding:12px 20px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  header .tag{
+    color:var(--accent);
+    font-size:11px;
+    letter-spacing:2px;
+    font-weight:700;
+    border-right:1px solid var(--border);
+    padding-right:12px;
+  }
+  header .title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px;}
+
+  .toolbar{
+    background:var(--bg-1);
+    border-bottom:1px solid var(--border);
+    padding:10px 20px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  .btn{
+    border:1px solid var(--border);
+    background:var(--bg-3);
+    color:var(--text-main);
+    border-radius:6px;
+    padding:8px 14px;
+    font-size:13px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    transition:.15s;
+  }
+  .btn:hover{border-color:var(--accent);}
+  .btn.primary{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+  .btn.green{background:var(--green);border-color:var(--green);color:#06210f;font-weight:700;}
+  .btn.slate{background:var(--slate);border-color:var(--slate);color:#e6ebf5;font-weight:700;}
+  .btn:disabled{opacity:.35;cursor:not-allowed;}
+  .path-label{color:var(--text-dim);font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .nav-group{display:flex;align-items:center;gap:6px;margin-left:auto;}
+  .nav-btn{
+    width:32px;height:32px;border-radius:6px;border:1px solid var(--border);
+    background:var(--bg-3);color:var(--text-main);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  }
+  .nav-btn:hover{border-color:var(--accent);}
+  .nav-btn:disabled{opacity:.3;cursor:not-allowed;}
+  .counter{color:var(--text-dim);font-size:12px;min-width:52px;text-align:center;}
+
+  /* Body layout */
+  .body-wrap{display:flex;flex:1;min-height:0;}
+
+  /* Sidebar */
+  aside{
+    width:250px;
+    background:var(--bg-2);
+    border-right:1px solid var(--border);
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    flex-shrink:0;
+  }
+  .section{padding:14px 14px 16px;border-bottom:1px solid var(--border);}
+  .section h3{
+    font-size:12px;color:var(--text-dim);margin:0 0 10px;display:flex;align-items:center;gap:6px;font-weight:600;
+  }
+  .section h3 .num{
+    width:16px;height:16px;border-radius:50%;background:var(--bg-3);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;font-size:10px;
+  }
+
+  .style-row{margin-bottom:10px;}
+  .style-row label{display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-bottom:5px;}
+  .style-row .val{color:var(--text-main);font-variant-numeric:tabular-nums;}
+  .style-row input[type=range]{width:100%;accent-color:var(--accent);}
+  .color-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .color-row span{font-size:12px;color:var(--text-dim);}
+  .color-row input[type=color]{
+    width:34px;height:24px;border:1px solid var(--border);border-radius:4px;background:none;padding:0;cursor:pointer;
+  }
+
+  #labelText{
+    width:100%;background:var(--bg-3);border:1px solid var(--border);color:var(--text-main);
+    border-radius:6px;padding:6px 8px;font-size:13px;resize:vertical;font-family:inherit;
+  }
+  #styleSection.disabled .style-row,
+  #styleSection.disabled .color-row{opacity:.4;pointer-events:none;}
+
+  .label-list{display:flex;flex-direction:column;gap:6px;margin-bottom:4px;}
+  .label-row{
+    display:flex;align-items:center;gap:6px;background:var(--bg-3);border:1px solid var(--border);
+    border-radius:6px;padding:6px 8px;cursor:pointer;
+  }
+  .label-row.active{border-color:var(--accent);}
+  .label-row .txt{flex:1;font-size:12px;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .label-row .txt.empty{color:var(--text-dim);font-style:italic;}
+  .label-row .del{
+    width:18px;height:18px;display:flex;align-items:center;justify-content:center;
+    color:var(--text-dim);border-radius:4px;font-size:13px;flex-shrink:0;
+  }
+  .label-row .del:hover{background:#c0392b;color:#fff;}
+  .label-empty-hint{font-size:12px;color:var(--text-dim);padding:6px 2px;}
+  .drag-hint{font-size:11px;color:var(--text-dim);margin-top:10px;line-height:1.5;}
+
+  /* Main canvas area */
+  main{
+    flex:1;
+    background:var(--bg-0);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    min-width:0;
+  }
+  .placeholder{color:var(--text-dim);text-align:center;font-size:14px;}
+  .placeholder .icon{font-size:42px;margin-bottom:10px;filter:grayscale(.2) opacity(.7);}
+  #dropHint{
+    position:absolute;inset:14px;border:2px dashed transparent;border-radius:10px;pointer-events:none;
+  }
+  #dropHint.over{border-color:var(--accent);background:rgba(56,189,248,.06);}
+  canvas{
+    max-width:96%;max-height:94%;border-radius:4px;box-shadow:0 4px 24px rgba(0,0,0,.5);display:none;
+    touch-action:none;cursor:grab;
+  }
+  .filename-badge{
+    position:absolute;top:14px;left:14px;background:rgba(10,14,22,.75);border:1px solid var(--border);
+    padding:5px 10px;border-radius:6px;font-size:12px;color:var(--text-dim);display:none;
+  }
+  #status{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:12px;color:var(--text-dim);}
+
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+
+  #globalDropOverlay{
+    display:none;
+    position:fixed; inset:0; z-index:999;
+    background:rgba(8,11,20,.55);
+    border:4px dashed var(--accent);
+    box-sizing:border-box;
+    align-items:center; justify-content:center;
+    color:var(--accent); font-size:22px; font-weight:700;
+    pointer-events:none;
+  }
+  #globalDropOverlay.active{display:flex;}
+
+  .thumb-strip{
+    background:var(--bg-1);
+    border-top:1px solid var(--border);
+    padding:8px 14px;
+    display:flex;
+    gap:8px;
+    overflow-x:auto;
+    flex-shrink:0;
+  }
+  .thumb-strip:empty{display:none;}
+  .thumb-item{
+    position:relative;
+    flex-shrink:0;
+    width:76px;height:56px;
+    border-radius:6px;
+    overflow:hidden;
+    border:2px solid var(--border);
+    cursor:pointer;
+    background:var(--bg-3);
+  }
+  .thumb-item img{width:100%;height:100%;object-fit:cover;display:block;}
+  .thumb-item.active{border-color:var(--accent);}
+  .thumb-item .badge{
+    position:absolute;bottom:2px;right:2px;font-size:10px;
+    background:rgba(10,14,22,.8);border-radius:3px;padding:0 3px;line-height:1.4;
+  }
+  .thumb-item .num{
+    position:absolute;top:2px;left:3px;font-size:9px;color:var(--text-dim);
+    background:rgba(10,14,22,.7);border-radius:3px;padding:0 3px;
+  }
+  .thumb-item .thumb-del{
+    position:absolute;top:2px;right:2px;width:16px;height:16px;
+    background:rgba(10,14,22,.8);border-radius:3px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:12px;line-height:1;color:var(--text-dim);cursor:pointer;
+  }
+  .thumb-item .thumb-del:hover{background:#c0392b;color:#fff;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="globalDropOverlay">📁 ここに写真またはフォルダをドロップ</div>
+
+  <header>
+    <span class="tag">PHOTO ANNOTATION</span>
+    <div class="title">📝 点検写真 自由文字入力ツール</div>
+  </header>
+
+  <div class="toolbar">
+    <button class="btn primary" id="btnFolder">📁 フォルダを選択</button>
+    <span class="path-label" id="pathLabel">フォルダを選択、またはこの画面のどこかにドラッグ&amp;ドロップしてください</span>
+    <div class="nav-group">
+      <button class="nav-btn" id="btnPrev" disabled>◀</button>
+      <span class="counter" id="counter">0 / 0</span>
+      <button class="nav-btn" id="btnRemove" disabled title="この写真をリストから外す">−</button>
+      <button class="nav-btn" id="btnNext" disabled>▶</button>
+    </div>
+  </div>
+
+  <div class="body-wrap">
+    <aside>
+
+      <div class="section">
+        <h3><span class="num">1</span>テキスト</h3>
+        <button class="btn primary" id="btnAddLabel" style="width:100%;justify-content:center;margin-bottom:10px;">＋ テキストを追加</button>
+        <div class="label-list" id="labelList"></div>
+        <div class="drag-hint">🖱️ 写真上の丸印をドラッグすると位置を移動できます</div>
+      </div>
+
+      <div class="section" id="styleSection">
+        <h3><span class="num">2</span>スタイル</h3>
+        <div class="style-row">
+          <label>テキスト内容</label>
+          <textarea id="labelText" rows="2" placeholder="文字を入力"></textarea>
+        </div>
+        <div class="style-row">
+          <label>文字サイズ</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="range" id="fontSize" min="1" max="100" value="40" style="flex:1;">
+            <input type="number" id="fontSizeNum" min="1" max="100" value="40"
+              style="width:52px;background:var(--bg-3);border:1px solid var(--border);color:var(--text-main);border-radius:5px;padding:4px 4px;font-size:12px;text-align:center;">
+          </div>
+        </div>
+        <div class="color-row">
+          <span>文字色</span>
+          <input type="color" id="textColor" value="#ffffff">
+        </div>
+      </div>
+
+    </aside>
+
+    <main>
+      <div id="dropHint"></div>
+      <div class="filename-badge" id="filenameBadge"></div>
+      <div class="placeholder" id="placeholder">
+        <div class="icon">🌉</div>
+        <div class="ph-text">写真を選択してください</div>
+        <div style="font-size:12px;margin-top:6px;color:var(--text-dim);">写真またはフォルダを画面のどこにでもドラッグ&amp;ドロップで読み込めます</div>
+      </div>
+      <canvas id="canvas"></canvas>
+      <div id="status"></div>
+    </main>
+  </div>
+
+  <div id="thumbStrip" class="thumb-strip"></div>
+
+  <div style="background:var(--bg-2);border-top:1px solid var(--border);padding:12px 20px;display:flex;gap:10px;">
+    <button class="btn slate" id="btnDL" style="flex:1;justify-content:center;" disabled>⬇ DL（この写真）</button>
+    <button class="btn slate" id="btnZip" style="flex:1;justify-content:center;" disabled>📦 全ての写真を一括ZIP DL</button>
+  </div>
+
+  <input type="file" id="folderInput" webkitdirectory directory multiple hidden accept="image/*">
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(function(){
+  const folderInput = document.getElementById('folderInput');
+  const btnFolder = document.getElementById('btnFolder');
+  const pathLabel = document.getElementById('pathLabel');
+  const btnPrev = document.getElementById('btnPrev');
+  const btnNext = document.getElementById('btnNext');
+  const btnRemove = document.getElementById('btnRemove');
+  const counter = document.getElementById('counter');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const placeholder = document.getElementById('placeholder');
+  const filenameBadge = document.getElementById('filenameBadge');
+  const statusEl = document.getElementById('status');
+  const mainEl = document.querySelector('main');
+  const thumbStrip = document.getElementById('thumbStrip');
+
+  const btnAddLabel = document.getElementById('btnAddLabel');
+  const labelListEl = document.getElementById('labelList');
+  const styleSection = document.getElementById('styleSection');
+  const labelText = document.getElementById('labelText');
+  const fontSize = document.getElementById('fontSize');
+  const fontSizeNum = document.getElementById('fontSizeNum');
+  const textColor = document.getElementById('textColor');
+
+  const btnDL = document.getElementById('btnDL');
+  const btnZip = document.getElementById('btnZip');
+
+  let photos = [];   // {name, file, img, url, state:{labels:[...]|null, selectedLabelId}, saved, savedBlob, loadError}
+  let currentIndex = -1;
+  let labelIdCounter = 1;
+
+  function genId(){ return labelIdCounter++; }
+
+  function defaultLabel(overrides){
+    return Object.assign({
+      id: genId(), text:'', xFrac:0.5, yFrac:0.88, fontSize:40, color:'#ffffff'
+    }, overrides || {});
+  }
+
+  function ensurePhotoLabels(photo, sourcePhoto){
+    if(!photo || photo.state.labels !== null) return;
+    if(sourcePhoto && Array.isArray(sourcePhoto.state.labels) && sourcePhoto.state.labels.length){
+      photo.state.labels = sourcePhoto.state.labels.map(l => Object.assign({}, l, {id: genId()}));
+      photo.state.selectedLabelId = photo.state.labels[0].id;
+    } else {
+      const l = defaultLabel();
+      photo.state.labels = [l];
+      photo.state.selectedLabelId = l.id;
+    }
+  }
+
+  function setStatus(msg){ statusEl.textContent = msg || ''; }
+
+  window.addEventListener('error', e=>{
+    setStatus('エラーが発生しました: ' + (e.message || e));
+    console.error(e);
+  });
+
+  // ---------- Folder / file loading ----------
+  btnFolder.addEventListener('click', ()=> folderInput.click());
+  folderInput.addEventListener('change', e => loadFiles(e.target.files));
+
+  const globalDropOverlay = document.getElementById('globalDropOverlay');
+
+  // Prevent the browser's default "open file" behavior, and accept drops
+  // anywhere on the page (not just the small preview pane).
+  let dragCounter = 0;
+
+  window.addEventListener('dragenter', e=>{
+    e.preventDefault();
+    dragCounter++;
+    globalDropOverlay.classList.add('active');
+  });
+  window.addEventListener('dragover', e=> e.preventDefault());
+  window.addEventListener('dragleave', e=>{
+    dragCounter = Math.max(0, dragCounter-1);
+    if(dragCounter === 0) globalDropOverlay.classList.remove('active');
+  });
+  window.addEventListener('drop', async e=>{
+    e.preventDefault();
+    dragCounter = 0;
+    globalDropOverlay.classList.remove('active');
+    const items = e.dataTransfer.items;
+    try{
+      if(items && items.length && items[0].webkitGetAsEntry){
+        setStatus('読み込み中...');
+        const entries = Array.from(items).map(it => it.webkitGetAsEntry()).filter(Boolean);
+        let files = await collectFilesFromEntries(entries);
+        if(files.length === 0 && e.dataTransfer.files && e.dataTransfer.files.length > 0){
+          files = Array.from(e.dataTransfer.files);
+        }
+        if(files.length === 0){
+          setStatus('フォルダの中身を読み取れませんでした。お手数ですが「フォルダを選択」ボタンからの読み込みをお試しください。');
+          return;
+        }
+        loadFiles(files);
+      } else {
+        loadFiles(e.dataTransfer.files);
+      }
+    }catch(err){
+      console.error(err);
+      setStatus('フォルダのドラッグ&ドロップに失敗しました。「フォルダを選択」ボタンからの読み込みをお試しください。');
+    }
+  });
+
+  function readEntry(entry){
+    return new Promise(resolve=>{
+      if(entry.isFile){
+        entry.file(file=> resolve([file]), ()=> resolve([]));
+      } else if(entry.isDirectory){
+        const reader = entry.createReader();
+        let collected = [];
+        function readBatch(){
+          reader.readEntries(async batchEntries=>{
+            if(batchEntries.length === 0){
+              let files = [];
+              for(const en of collected){ files = files.concat(await readEntry(en)); }
+              resolve(files);
+            } else {
+              collected = collected.concat(batchEntries);
+              readBatch();
+            }
+          }, ()=> resolve([]));
+        }
+        readBatch();
+      } else {
+        resolve([]);
+      }
+    });
+  }
+
+  async function collectFilesFromEntries(entries){
+    let files = [];
+    for(const entry of entries){
+      files = files.concat(await readEntry(entry));
+    }
+    return files;
+  }
+
+  function loadFiles(fileList){
+    const files = Array.from(fileList).filter(f => /\.(jpe?g|png|webp|bmp|gif)$/i.test(f.name));
+    if(files.length === 0){
+      setStatus('対応する画像ファイル（jpg/png/webp/bmp/gif）が見つかりませんでした。');
+      return;
+    }
+    files.sort((a,b)=> a.name.localeCompare(b.name, 'ja'));
+
+    photos = files.map(file => ({
+      name:file.name, file, url:null, img:new Image(),
+      state:{labels:null, selectedLabelId:null}, saved:false, savedBlob:null, loadError:false
+    }));
+
+    photos.forEach(p=>{
+      const reader = new FileReader();
+      reader.onload = ev=>{
+        p.url = ev.target.result;
+        p.img.onload = ()=>{
+          if(currentPhoto() === p) renderCurrent();
+          renderThumbStrip();
+        };
+        p.img.onerror = ()=>{
+          p.loadError = true;
+          if(currentPhoto() === p){
+            setStatus(`「${p.name}」は表示できない画像形式です（HEICなど非対応の場合があります）`);
+            renderCurrent();
+          }
+          renderThumbStrip();
+        };
+        p.img.src = p.url;
+      };
+      reader.onerror = ()=>{
+        p.loadError = true;
+        if(currentPhoto() === p) renderCurrent();
+        renderThumbStrip();
+      };
+      reader.readAsDataURL(p.file);
+    });
+
+    currentIndex = -1;
+    pathLabel.textContent = `${files.length} 枚の写真を読み込みました`;
+    setStatus(`${files.length} 枚の写真を読み込み中...`);
+    focusIndex(0, null);
+  }
+
+  // ---------- Navigation ----------
+  function focusIndex(newIndex, cloneSource){
+    if(photos.length === 0){
+      currentIndex = -1;
+      renderCurrent();
+      updateNavUI();
+      return;
+    }
+    newIndex = Math.max(0, Math.min(photos.length-1, newIndex));
+    currentIndex = newIndex;
+    const p = currentPhoto();
+    if(p && p.state.labels === null){
+      ensurePhotoLabels(p, cloneSource || null);
+    }
+    renderCurrent();
+    updateNavUI();
+  }
+
+  btnPrev.addEventListener('click', ()=>{
+    if(currentIndex>0){ const src=currentPhoto(); focusIndex(currentIndex-1, src); }
+  });
+  btnNext.addEventListener('click', ()=>{
+    if(currentIndex<photos.length-1){ const src=currentPhoto(); focusIndex(currentIndex+1, src); }
+  });
+
+  let lastWheelNav = 0;
+  mainEl.addEventListener('wheel', e=>{
+    if(photos.length === 0) return;
+    e.preventDefault();
+    const now = Date.now();
+    if(now - lastWheelNav < 250) return;
+    if(e.deltaY > 0 && currentIndex < photos.length-1){
+      const src=currentPhoto(); focusIndex(currentIndex+1, src); lastWheelNav = now;
+    } else if(e.deltaY < 0 && currentIndex > 0){
+      const src=currentPhoto(); focusIndex(currentIndex-1, src); lastWheelNav = now;
+    }
+  }, {passive:false});
+
+  btnRemove.addEventListener('click', ()=>{
+    if(currentIndex<0) return;
+    const removed = photos[currentIndex];
+    photos.splice(currentIndex,1);
+    const newIdx = Math.min(currentIndex, photos.length-1);
+    focusIndex(newIdx, removed);
+  });
+
+  function updateNavUI(){
+    const total = photos.length;
+    btnPrev.disabled = total===0 || currentIndex<=0;
+    btnNext.disabled = total===0 || currentIndex>=total-1;
+    btnRemove.disabled = total===0;
+    btnDL.disabled = total===0;
+    btnZip.disabled = photos.length === 0;
+    counter.textContent = total===0 ? '0 / 0' : `${currentIndex+1} / ${total}`;
+    renderThumbStrip();
+  }
+
+  function renderThumbStrip(){
+    thumbStrip.innerHTML = '';
+    photos.forEach((p, i)=>{
+      const item = document.createElement('div');
+      item.className = 'thumb-item' + (i===currentIndex ? ' active' : '');
+      if(p.url){
+        const img = document.createElement('img');
+        img.src = p.url;
+        item.appendChild(img);
+      }
+      const num = document.createElement('div');
+      num.className = 'num';
+      num.textContent = i+1;
+      item.appendChild(num);
+      if(p.saved){
+        const badge = document.createElement('div');
+        badge.className = 'badge';
+        badge.textContent = '✅';
+        item.appendChild(badge);
+      } else if(p.loadError){
+        const badge = document.createElement('div');
+        badge.className = 'badge';
+        badge.textContent = '⚠';
+        item.appendChild(badge);
+      }
+      item.title = p.name;
+      item.addEventListener('click', ()=>{
+        const src = currentPhoto();
+        focusIndex(i, src);
+      });
+
+      const delBtn = document.createElement('div');
+      delBtn.className = 'thumb-del';
+      delBtn.textContent = '×';
+      delBtn.title = 'この写真を削除';
+      delBtn.addEventListener('click', ev=>{
+        ev.stopPropagation();
+        const removed = photos[i];
+        photos.splice(i, 1);
+        let newIdx = currentIndex;
+        if(i < currentIndex) newIdx--;
+        else if(i === currentIndex) newIdx = Math.min(currentIndex, photos.length-1);
+        focusIndex(newIdx, removed);
+      });
+      item.appendChild(delBtn);
+      thumbStrip.appendChild(item);
+    });
+  }
+
+  // ---------- Label list / selection ----------
+  function currentPhoto(){ return currentIndex>=0 ? photos[currentIndex] : null; }
+
+  function getSelectedLabel(p){
+    p = p || currentPhoto();
+    if(!p || !p.state.labels) return null;
+    return p.state.labels.find(l=>l.id===p.state.selectedLabelId) || null;
+  }
+
+  function selectLabel(id){
+    const p = currentPhoto(); if(!p) return;
+    p.state.selectedLabelId = id;
+    syncStyleControlsFromSelected();
+    renderLabelList();
+    drawCurrent();
+  }
+
+  function renderLabelList(){
+    const p = currentPhoto();
+    labelListEl.innerHTML = '';
+    if(!p || !p.state.labels || p.state.labels.length === 0){
+      const hint = document.createElement('div');
+      hint.className = 'label-empty-hint';
+      hint.textContent = '「＋ テキストを追加」から作成してください';
+      labelListEl.appendChild(hint);
+      return;
+    }
+    p.state.labels.forEach((label, idx)=>{
+      const row = document.createElement('div');
+      row.className = 'label-row' + (label.id===p.state.selectedLabelId ? ' active' : '');
+      const txt = document.createElement('div');
+      const hasText = label.text && label.text.trim() !== '';
+      txt.className = 'txt' + (hasText ? '' : ' empty');
+      txt.textContent = hasText ? label.text.split('\n')[0] : `（空欄 #${idx+1}）`;
+      row.appendChild(txt);
+      const del = document.createElement('div');
+      del.className = 'del';
+      del.textContent = '×';
+      del.title = '削除';
+      del.addEventListener('click', ev=>{ ev.stopPropagation(); deleteLabel(label.id); });
+      row.appendChild(del);
+      row.addEventListener('click', ()=> selectLabel(label.id));
+      labelListEl.appendChild(row);
+    });
+  }
+
+  btnAddLabel.addEventListener('click', ()=>{
+    const p = currentPhoto(); if(!p) return;
+    if(!p.state.labels) p.state.labels = [];
+    const count = p.state.labels.length;
+    const newLabel = defaultLabel({
+      xFrac: Math.min(0.85, 0.3 + count*0.08),
+      yFrac: Math.min(0.85, 0.3 + count*0.06)
+    });
+    p.state.labels.push(newLabel);
+    p.state.selectedLabelId = newLabel.id;
+    renderLabelList();
+    syncStyleControlsFromSelected();
+    drawCurrent();
+    autoSave();
+    labelText.focus();
+  });
+
+  function deleteLabel(id){
+    const p = currentPhoto(); if(!p || !p.state.labels) return;
+    p.state.labels = p.state.labels.filter(l=>l.id!==id);
+    if(p.state.selectedLabelId === id){
+      p.state.selectedLabelId = p.state.labels.length ? p.state.labels[p.state.labels.length-1].id : null;
+    }
+    renderLabelList();
+    syncStyleControlsFromSelected();
+    drawCurrent();
+    autoSave();
+  }
+
+  // ---------- Style controls -> selected label ----------
+  function syncStyleControlsFromSelected(){
+    const p = currentPhoto();
+    const label = getSelectedLabel(p);
+    const disabled = !label;
+    styleSection.classList.toggle('disabled', disabled);
+    labelText.disabled = disabled;
+    fontSize.disabled = disabled;
+    fontSizeNum.disabled = disabled;
+    textColor.disabled = disabled;
+    if(!label){
+      labelText.value = '';
+      return;
+    }
+    labelText.value = label.text;
+    fontSize.value = label.fontSize; fontSizeNum.value = label.fontSize;
+    textColor.value = label.color;
+  }
+
+  let autoSaveTimer = null;
+  function scheduleAutoSave(delay){
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(()=> autoSave(), delay || 250);
+  }
+
+  labelText.addEventListener('input', ()=>{
+    const label = getSelectedLabel(); if(!label) return;
+    label.text = labelText.value;
+    renderLabelList();
+    drawCurrent();
+    scheduleAutoSave(400);
+  });
+  fontSize.addEventListener('input', ()=>{
+    fontSizeNum.value = fontSize.value;
+    const label = getSelectedLabel(); if(!label) return;
+    label.fontSize = parseInt(fontSize.value,10);
+    drawCurrent();
+    scheduleAutoSave();
+  });
+  fontSizeNum.addEventListener('input', ()=>{
+    let v = parseInt(fontSizeNum.value,10);
+    if(isNaN(v)) return;
+    v = Math.max(1, Math.min(100, v));
+    fontSize.value = v;
+    const label = getSelectedLabel(); if(!label) return;
+    label.fontSize = v;
+    drawCurrent();
+    scheduleAutoSave();
+  });
+  textColor.addEventListener('input', ()=>{
+    const label = getSelectedLabel(); if(!label) return;
+    label.color = textColor.value;
+    drawCurrent();
+    scheduleAutoSave();
+  });
+
+  // ---------- Rendering ----------
+  function renderCurrent(){
+    const p = currentPhoto();
+    if(!p){
+      placeholder.style.display = 'flex';
+      placeholder.querySelector('.ph-text').textContent = '写真を選択してください';
+      canvas.style.display = 'none';
+      filenameBadge.style.display = 'none';
+      renderLabelList();
+      syncStyleControlsFromSelected();
+      return;
+    }
+    filenameBadge.style.display = 'block';
+    if(p.state.labels === null) ensurePhotoLabels(p, null);
+    renderLabelList();
+    syncStyleControlsFromSelected();
+
+    if(p.loadError){
+      canvas.style.display = 'none';
+      placeholder.style.display = 'flex';
+      placeholder.querySelector('.ph-text').textContent = `「${p.name}」を表示できません（非対応の画像形式の可能性）`;
+      filenameBadge.textContent = p.name + '　⚠ 読み込み失敗';
+      return;
+    }
+    if(!p.img.complete || p.img.naturalWidth === 0){
+      canvas.style.display = 'none';
+      placeholder.style.display = 'flex';
+      placeholder.querySelector('.ph-text').textContent = `「${p.name}」を読み込み中...`;
+      filenameBadge.textContent = p.name;
+      return;
+    }
+
+    placeholder.style.display = 'none';
+    canvas.style.display = 'block';
+    autoSave();
+  }
+
+  function labelMetrics(targetCtx, w, h, label){
+    const fs = label.fontSize * (w/1200);
+    const font = `bold ${fs}px "MS Gothic","ＭＳ ゴシック","MS PGothic",sans-serif`;
+    targetCtx.font = font;
+    const lines = (label.text || '').split('\n');
+    const measured = lines.map(t => targetCtx.measureText(t.length ? t : ' ').width);
+    const boxW = Math.max.apply(null, measured.concat([fs])) + fs*0.6;
+    const lineHeight = fs*1.25;
+    const boxH = lineHeight*lines.length + fs*0.3;
+    const cx = label.xFrac * w;
+    const cy = label.yFrac * h;
+    return { fs, font, lines, boxW, boxH, lineHeight, cx, cy };
+  }
+
+  function renderPhotoToCanvas(targetCanvas, targetCtx, p){
+    if(!p || !p.img || !p.img.complete || p.img.naturalWidth === 0) return false;
+    const img = p.img;
+
+    const maxW = 1400, maxH = 1000;
+    let w = img.naturalWidth, h = img.naturalHeight;
+    const scale = Math.min(1, maxW/w, maxH/h);
+    w = Math.round(w*scale); h = Math.round(h*scale);
+    targetCanvas.width = w; targetCanvas.height = h;
+
+    targetCtx.clearRect(0,0,w,h);
+    targetCtx.drawImage(img,0,0,w,h);
+
+    const labels = (p.state.labels || []).filter(l => l.text && l.text.trim() !== '');
+    targetCtx.textBaseline = 'middle';
+    targetCtx.textAlign = 'center';
+    labels.forEach(label=>{
+      const m = labelMetrics(targetCtx, w, h, label);
+      targetCtx.font = m.font;
+      targetCtx.fillStyle = label.color;
+      m.lines.forEach((line,i)=>{
+        const ly = m.cy - m.boxH/2 + m.fs*0.15 + m.lineHeight*(i+0.5);
+        targetCtx.fillText(line, m.cx, ly);
+      });
+    });
+    return true;
+  }
+
+  function drawSelectionOverlay(){
+    const p = currentPhoto();
+    if(!p || !p.state.labels) return;
+    const w = canvas.width, h = canvas.height;
+    p.state.labels.forEach(label=>{
+      const isSelected = label.id === p.state.selectedLabelId;
+      const m = labelMetrics(ctx, w, h, label);
+      const r = Math.max(9, w*0.010);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(m.cx, m.cy, r, 0, Math.PI*2);
+      ctx.fillStyle = isSelected ? 'rgba(56,189,248,0.9)' : 'rgba(139,145,173,0.55)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#0b0f18';
+      ctx.stroke();
+      if(isSelected && label.text && label.text.trim() !== ''){
+        ctx.setLineDash([6,4]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeRect(m.cx - m.boxW/2, m.cy - m.boxH/2, m.boxW, m.boxH);
+      }
+      ctx.restore();
+    });
+  }
+
+  function drawCurrent(){
+    const p = currentPhoto();
+    if(!p) return;
+    renderPhotoToCanvas(canvas, ctx, p);
+    drawSelectionOverlay();
+  }
+
+  // ---------- Drag to reposition ----------
+  function canvasPosFromEvent(e){
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return { x:(e.clientX-rect.left)*scaleX, y:(e.clientY-rect.top)*scaleY };
+  }
+
+  function hitTestLabel(pt){
+    const p = currentPhoto(); if(!p || !p.state.labels) return null;
+    const w = canvas.width, h = canvas.height;
+    const labels = p.state.labels;
+    for(let i=labels.length-1;i>=0;i--){
+      const label = labels[i];
+      const m = labelMetrics(ctx, w, h, label);
+      const handleR = Math.max(9, w*0.010) * 1.9;
+      const dx = pt.x - m.cx, dy = pt.y - m.cy;
+      if(Math.hypot(dx,dy) <= handleR) return label;
+      if(label.text && label.text.trim() !== ''){
+        if(pt.x >= m.cx-m.boxW/2 && pt.x <= m.cx+m.boxW/2 && pt.y >= m.cy-m.boxH/2 && pt.y <= m.cy+m.boxH/2){
+          return label;
+        }
+      }
+    }
+    return null;
+  }
+
+  let dragState = null;
+  canvas.addEventListener('pointerdown', e=>{
+    const p = currentPhoto(); if(!p || !p.state.labels || !p.state.labels.length) return;
+    const pt = canvasPosFromEvent(e);
+    const label = hitTestLabel(pt);
+    if(label){
+      selectLabel(label.id);
+      const w = canvas.width, h = canvas.height;
+      dragState = { id: label.id, offX: pt.x - label.xFrac*w, offY: pt.y - label.yFrac*h };
+      canvas.style.cursor = 'grabbing';
+      try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+      e.preventDefault();
+    }
+  });
+  canvas.addEventListener('pointermove', e=>{
+    if(!dragState) return;
+    const p = currentPhoto(); if(!p || !p.state.labels) return;
+    const label = p.state.labels.find(l=>l.id===dragState.id);
+    if(!label) return;
+    const pt = canvasPosFromEvent(e);
+    const w = canvas.width, h = canvas.height;
+    let xFrac = (pt.x - dragState.offX)/w;
+    let yFrac = (pt.y - dragState.offY)/h;
+    label.xFrac = Math.min(1, Math.max(0, xFrac));
+    label.yFrac = Math.min(1, Math.max(0, yFrac));
+    drawCurrent();
+  });
+  window.addEventListener('pointerup', ()=>{
+    if(dragState){
+      dragState = null;
+      canvas.style.cursor = 'grab';
+      autoSave();
+    }
+  });
+
+  // ---------- Compress to a target file size (<=200KB) ----------
+  const TARGET_MAX_BYTES = 200 * 1024;
+
+  function compressToTarget(sourceCanvas, maxBytes){
+    return new Promise(resolve=>{
+      let quality = 0.92;
+      let scale = 1.0;
+      let attempts = 0;
+
+      function tryOnce(){
+        const w = Math.max(1, Math.round(sourceCanvas.width * scale));
+        const h = Math.max(1, Math.round(sourceCanvas.height * scale));
+        const cnv = document.createElement('canvas');
+        cnv.width = w; cnv.height = h;
+        const cctx = cnv.getContext('2d');
+        cctx.drawImage(sourceCanvas, 0, 0, w, h);
+        cnv.toBlob(blob=>{
+          attempts++;
+          if(!blob){ resolve(null); return; }
+          if(blob.size <= maxBytes || attempts >= 14){
+            resolve(blob);
+            return;
+          }
+          if(quality > 0.4){
+            quality = Math.max(0.4, quality - 0.1);
+          } else {
+            scale = Math.max(0.2, scale * 0.85);
+          }
+          tryOnce();
+        }, 'image/jpeg', quality);
+      }
+      tryOnce();
+    });
+  }
+
+  // ---------- Auto save (current photo, no manual save button needed) ----------
+  async function autoSave(){
+    const p = currentPhoto();
+    if(!p) return;
+    renderPhotoToCanvas(canvas, ctx, p); // clean render (no overlay) for accurate export
+    const blob = await compressToTarget(canvas, TARGET_MAX_BYTES);
+    if(blob){
+      p.savedBlob = blob;
+      p.saved = true;
+      filenameBadge.textContent = p.name + '　✅ 反映済み';
+    }
+    drawSelectionOverlay(); // restore the interactive handles on screen
+    updateNavUI();
+  }
+
+  // ---------- Download ----------
+  btnDL.addEventListener('click', async ()=>{
+    const p = currentPhoto();
+    if(!p) return;
+    renderPhotoToCanvas(canvas, ctx, p);
+    const blob = await compressToTarget(canvas, TARGET_MAX_BYTES);
+    if(!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = p.name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setStatus(`「${a.download}」（約${Math.round(blob.size/1024)}KB）をダウンロードしました`);
+    drawSelectionOverlay();
+  });
+
+  function getBlobForPhoto(p){
+    return new Promise(async resolve=>{
+      if(p.savedBlob){ resolve(p.savedBlob); return; }
+      if(p.loadError || !p.img || !p.img.complete || p.img.naturalWidth === 0){ resolve(null); return; }
+      const tempCanvas = document.createElement('canvas');
+      const tempCtx = tempCanvas.getContext('2d');
+      const ok = renderPhotoToCanvas(tempCanvas, tempCtx, p);
+      if(!ok){ resolve(null); return; }
+      const blob = await compressToTarget(tempCanvas, TARGET_MAX_BYTES);
+      resolve(blob);
+    });
+  }
+
+  btnZip.addEventListener('click', async ()=>{
+    if(photos.length === 0) return;
+    setStatus('ZIP作成中...');
+    const zip = new JSZip();
+    let count = 0, skipped = 0;
+    for(const p of photos){
+      const blob = await getBlobForPhoto(p);
+      if(blob){
+        zip.file(p.name, blob);
+        count++;
+      } else {
+        skipped++;
+      }
+    }
+    if(count === 0){
+      setStatus('ダウンロードできる写真がありませんでした。');
+      return;
+    }
+    const content = await zip.generateAsync({type:'blob'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(content);
+    a.download = '点検写真_文字入力.zip';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setStatus(skipped > 0
+      ? `${count} 枚をZIPでダウンロードしました（読み込めなかった ${skipped} 枚は除外）`
+      : `${count} 枚（アップロードした写真すべて）をZIPでダウンロードしました`);
+  });
+
+  updateNavUI();
+})();
+</script>
+</body>
+</html>
