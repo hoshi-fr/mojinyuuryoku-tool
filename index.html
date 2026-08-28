@@ -263,6 +263,17 @@
         </div>
       </div>
 
+      <div class="section">
+        <h3><span class="num">3</span>出力設定</h3>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim);cursor:pointer;">
+          <input type="checkbox" id="compressToggle">
+          200KB以下に自動圧縮する
+        </label>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:8px;line-height:1.5;">
+          OFFにすると元画像のサイズ・画質のまま出力します（リサイズなし・ファイルサイズは大きくなります）
+        </div>
+      </div>
+
     </aside>
 
     <main>
@@ -316,10 +327,20 @@
 
   const btnDL = document.getElementById('btnDL');
   const btnZip = document.getElementById('btnZip');
+  const compressToggle = document.getElementById('compressToggle');
 
   let photos = [];   // {name, file, img, url, state:{labels:[...]|null, selectedLabelId}, saved, savedBlob, loadError}
   let currentIndex = -1;
   let labelIdCounter = 1;
+  let compressEnabled = false; // ON: resize + squeeze to <=200KB / OFF: original size & quality
+
+  compressToggle.addEventListener('change', ()=>{
+    compressEnabled = compressToggle.checked;
+    // Invalidate cached exports so every photo is re-rendered under the new setting
+    // (lazily, for photos not currently shown, the next time they're exported).
+    photos.forEach(p=>{ p.saved = false; p.savedBlob = null; });
+    autoSave();
+  });
 
   function genId(){ return labelIdCounter++; }
 
@@ -766,10 +787,12 @@
     if(!p || !p.img || !p.img.complete || p.img.naturalWidth === 0) return false;
     const img = p.img;
 
-    const maxW = 1400, maxH = 1000;
     let w = img.naturalWidth, h = img.naturalHeight;
-    const scale = Math.min(1, maxW/w, maxH/h);
-    w = Math.round(w*scale); h = Math.round(h*scale);
+    if(compressEnabled){
+      const maxW = 1400, maxH = 1000;
+      const scale = Math.min(1, maxW/w, maxH/h);
+      w = Math.round(w*scale); h = Math.round(h*scale);
+    }
     targetCanvas.width = w; targetCanvas.height = h;
 
     targetCtx.clearRect(0,0,w,h);
@@ -920,12 +943,23 @@
     });
   }
 
+  // When the 200KB toggle is off, export at original resolution/quality with no
+  // forced size limit; otherwise squeeze into TARGET_MAX_BYTES as before.
+  function getExportBlob(sourceCanvas){
+    if(compressEnabled){
+      return compressToTarget(sourceCanvas, TARGET_MAX_BYTES);
+    }
+    return new Promise(resolve=>{
+      sourceCanvas.toBlob(blob=> resolve(blob), 'image/jpeg', 0.95);
+    });
+  }
+
   // ---------- Auto save (current photo, no manual save button needed) ----------
   async function autoSave(){
     const p = currentPhoto();
     if(!p) return;
     renderPhotoToCanvas(canvas, ctx, p); // clean render (no overlay) for accurate export
-    const blob = await compressToTarget(canvas, TARGET_MAX_BYTES);
+    const blob = await getExportBlob(canvas);
     if(blob){
       p.savedBlob = blob;
       p.saved = true;
@@ -940,7 +974,7 @@
     const p = currentPhoto();
     if(!p) return;
     renderPhotoToCanvas(canvas, ctx, p);
-    const blob = await compressToTarget(canvas, TARGET_MAX_BYTES);
+    const blob = await getExportBlob(canvas);
     if(!blob) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -958,7 +992,7 @@
       const tempCtx = tempCanvas.getContext('2d');
       const ok = renderPhotoToCanvas(tempCanvas, tempCtx, p);
       if(!ok){ resolve(null); return; }
-      const blob = await compressToTarget(tempCanvas, TARGET_MAX_BYTES);
+      const blob = await getExportBlob(tempCanvas);
       resolve(blob);
     });
   }
